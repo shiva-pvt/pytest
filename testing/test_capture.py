@@ -1554,19 +1554,30 @@ def test_windowsconsoleio_workaround_updates_logging_handlers(
     in_r, in_w = os.pipe()
     out_r, out_w = os.pipe()
     err_r, err_w = os.pipe()
-    orig_stdin = io.TextIOWrapper(FakeWindowsConsoleIO(in_r, "rb", closefd=False))
-    orig_stdout = io.TextIOWrapper(FakeWindowsConsoleIO(out_w, "wb", closefd=False))
-    orig_stderr = io.TextIOWrapper(FakeWindowsConsoleIO(err_w, "wb", closefd=False))
+    orig_stdin = io.TextIOWrapper(
+        FakeWindowsConsoleIO(in_r, "rb", closefd=False), encoding="utf-8"
+    )
+    orig_stdout = io.TextIOWrapper(
+        FakeWindowsConsoleIO(out_w, "wb", closefd=False), encoding="utf-8"
+    )
+    orig_stderr = io.TextIOWrapper(
+        FakeWindowsConsoleIO(err_w, "wb", closefd=False), encoding="utf-8"
+    )
     new_streams: list[TextIO] = []
 
     logger_name = "pytest_test_14289_handlers"
+    placeholder_parent = "pytest_test_14289_placeholder"
+    placeholder_child = f"{placeholder_parent}.child"
+    logging.getLogger(placeholder_child)
     logger = logging.getLogger(logger_name)
     err_handler = logging.StreamHandler(orig_stderr)
     out_handler = logging.StreamHandler(orig_stdout)
     readonly_handler = ReadOnlyStreamHandler()
+    null_handler = logging.NullHandler()
     logger.addHandler(err_handler)
     logger.addHandler(out_handler)
     logger.addHandler(readonly_handler)
+    logger.addHandler(null_handler)
     logger.propagate = False
 
     try:
@@ -1601,7 +1612,10 @@ def test_windowsconsoleio_workaround_updates_logging_handlers(
         logger.removeHandler(err_handler)
         logger.removeHandler(out_handler)
         logger.removeHandler(readonly_handler)
+        logger.removeHandler(null_handler)
         logging.Logger.manager.loggerDict.pop(logger_name, None)
+        logging.Logger.manager.loggerDict.pop(placeholder_child, None)
+        logging.Logger.manager.loggerDict.pop(placeholder_parent, None)
         for s in new_streams:
             s.close()
         for s in (orig_stdin, orig_stdout, orig_stderr):
@@ -1629,8 +1643,12 @@ def test_windowsconsoleio_workaround_only_stderr_console(
 
     out_r, out_w = os.pipe()
     err_r, err_w = os.pipe()
-    piped_stdout = io.TextIOWrapper(io.FileIO(out_w, "wb", closefd=False))
-    orig_stderr = io.TextIOWrapper(FakeWindowsConsoleIO(err_w, "wb", closefd=False))
+    piped_stdout = io.TextIOWrapper(
+        io.FileIO(out_w, "wb", closefd=False), encoding="utf-8"
+    )
+    orig_stderr = io.TextIOWrapper(
+        FakeWindowsConsoleIO(err_w, "wb", closefd=False), encoding="utf-8"
+    )
     piped_stdin = io.StringIO("")
     new_streams: list[TextIO] = []
 
